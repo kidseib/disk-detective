@@ -48,8 +48,8 @@ jobs:
               'Send Report.bat' = 'a1ce1b28db4f347d998652aa4e1f697a356f1efe'
             }
             foreach ($k in $want.Keys) {
-              $got = (git hash-object -- $k).Trim()
-              Note ("{0} blob={1} expected={2}" -f $k, $got, $want[$k])
+              $got = (git -c core.autocrlf=false hash-object --no-filters -- $k).Trim()
+              Note ("{0} {1} bytes blob={2} expected={3}" -f $k, (Get-Item $k).Length, $got, $want[$k])
               if ($got -ne $want[$k]) { throw "blob mismatch for $k" }
             }
             Note 'RESULT=OK'

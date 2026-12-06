@@ -2268,6 +2268,9 @@ try {
             [void]$script:listMove.Items.Add($item)
         }
         foreach ($special in $specialRows) {
+            $state = Get-LinkState -Path ([string]$special.Path)
+            $special.IsLink = [bool]($state -and $state.IsLink)
+            $special.Target = if ($special.IsLink) { [string]$state.Target } else { '' }
             $item = New-Object System.Windows.Forms.ListViewItem([string]$special.Label)
             [void]$item.SubItems.Add($(if ($special.IsLink) { '-' } else { Format-Size ([int64]$special.Bytes) }))
             [void]$item.SubItems.Add($(if ($special.IsLink) { 'Already linked to ' + $special.Target } else { 'Close Freebuff before moving' }))
@@ -2338,8 +2341,14 @@ try {
             } catch {
                 $res = [pscustomobject]@{ Ok = $false; Message = $_.Exception.Message }
             }
-            if ($res.Ok) { [void]$results.Add("OK    $source  ->  $target") }
-            else { [void]$results.Add("FAIL  $source`n      $($res.Message)") }
+            if ($res.Ok) {
+                if ($item.Tag.Kind -eq 'freebuff-install') {
+                    $item.Tag.IsLink = $true
+                    $item.Tag.Target = $target
+                    $item.SubItems[2].Text = 'Already linked to ' + $target
+                }
+                [void]$results.Add("OK    $source  ->  $target")
+            } else { [void]$results.Add("FAIL  $source`n      $($res.Message)") }
         }
 
         & $script:UpdateHeader

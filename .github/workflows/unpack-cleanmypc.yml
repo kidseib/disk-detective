@@ -1,52 +1,72 @@
-name: Fetch CleanMyPC 2.0
+name: Assemble CleanMyPC 2.0
 
 on:
   push:
     paths:
-      - parts/ready
+      - parts/go
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  fetch:
+  assemble:
     runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download the 2.0 archive
+      - name: Assemble, verify, commit
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $url = 'https://filebin.net/dd21796537673/CleanMyPC.zip'
-          Invoke-WebRequest -Uri $url -OutFile 'CleanMyPC.zip' -UserAgent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -MaximumRedirection 5
-          $sha = (Get-FileHash -Path 'CleanMyPC.zip' -Algorithm SHA256).Hash.ToLower()
-          Write-Host "sha256: $sha"
-          if ($sha -ne 'c146da178f3a1e88fd892b3c4f43258bfa109e074bd2f9de0d61ed6b22c98e22') {
-            throw "Downloaded archive does not match the expected checksum."
-          }
-
-      - name: Unpack
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Expand-Archive -Path 'CleanMyPC.zip' -DestinationPath $PWD -Force
-          Get-ChildItem -File | Select-Object Name, Length | Format-Table -AutoSize
-
-      - name: Commit the app
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          git config user.name 'kidseib'
-          git config user.email 'kidseib@users.noreply.github.com'
-          git add -- CleanMyPC.zip CleanMyPC.ps1 'Run CleanMyPC.bat' 'Send Report.bat'
-          git ls-files -s -- CleanMyPC.zip CleanMyPC.ps1 'Run CleanMyPC.bat' 'Send Report.bat'
-          git diff --cached --quiet
-          if ($LASTEXITCODE -eq 0) {
-            Write-Host 'Nothing to commit.'
-          } else {
-            git commit -m 'Add CleanMyPC 2.0 files'
-            git push origin HEAD:main
+          $log = New-Object System.Collections.Generic.List[string]
+          function Note($m) { $script:log.Add($m); Write-Host $m }
+          $ok = $false
+          try {
+            $b64 = ''
+            foreach ($n in 1..4) {
+              $p = 'parts/part-{0}.b64' -f $n
+              if (-not (Test-Path $p)) { throw "missing $p" }
+              $t = ((Get-Content -Raw -Path $p) -replace '\s', '')
+              Note ("{0} chars={1}" -f $p, $t.Length)
+              $b64 += $t
+            }
+            Note ("total chars={0}" -f $b64.Length)
+            $bytes = [System.Convert]::FromBase64String($b64)
+            Note ("zip bytes={0}" -f $bytes.Length)
+            [System.IO.File]::WriteAllBytes((Join-Path $PWD 'CleanMyPC.zip'), $bytes)
+            $sha = (Get-FileHash -Path 'CleanMyPC.zip' -Algorithm SHA256).Hash.ToLower()
+            Note ("zip sha256={0}" -f $sha)
+            if ($sha -ne 'c146da178f3a1e88fd892b3c4f43258bfa109e074bd2f9de0d61ed6b22c98e22') {
+              throw 'zip checksum mismatch'
+            }
+            Expand-Archive -Path 'CleanMyPC.zip' -DestinationPath $PWD -Force
+            $want = @{
+              'CleanMyPC.ps1' = '995495cce3a35918806c363bcc34143f369f2035'
+              'Run CleanMyPC.bat' = '945ced5ac1c0fac489cf872cbf84ed34572c540a'
+              'Send Report.bat' = 'a1ce1b28db4f347d998652aa4e1f697a356f1efe'
+            }
+            foreach ($k in $want.Keys) {
+              $got = (git hash-object -- $k).Trim()
+              Note ("{0} blob={1} expected={2}" -f $k, $got, $want[$k])
+              if ($got -ne $want[$k]) { throw "blob mismatch for $k" }
+            }
+            Note 'RESULT=OK'
+            $ok = $true
+          } catch {
+            Note ("RESULT=FAIL {0}" -f $_.Exception.Message)
+          } finally {
+            $log | Set-Content -Path 'parts/log.txt' -Encoding utf8
+            git config user.name 'kidseib'
+            git config user.email 'kidseib@users.noreply.github.com'
+            git add -- parts/log.txt
+            if ($ok) { git add -- CleanMyPC.zip CleanMyPC.ps1 'Run CleanMyPC.bat' 'Send Report.bat' }
+            git diff --cached --quiet
+            if ($LASTEXITCODE -ne 0) {
+              git commit -m 'Assemble CleanMyPC 2.0 from payload chunks'
+              git push origin HEAD:main
+            } else {
+              Write-Host 'nothing staged'
+            }
           }

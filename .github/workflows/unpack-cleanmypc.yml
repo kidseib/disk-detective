@@ -1,32 +1,52 @@
-name: unpack-cleanmypc
+name: Fetch CleanMyPC 2.0
 
 on:
   push:
     paths:
       - parts/ready
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  unpack:
+  fetch:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Assemble the packaged app
+      - name: Download the 2.0 archive
         shell: pwsh
         run: |
-          $parts = Get-ChildItem parts -Filter 'part-*.b64' | Sort-Object Name
-          Write-Host "assembling $($parts.Count) parts"
-          $text = ($parts | ForEach-Object { (Get-Content $_.FullName -Raw) }) -join ''
-          $text = $text -replace '\s', ''
-          $bytes = [Convert]::FromBase64String($text)
-          [IO.File]::WriteAllBytes("$PWD/CleanMyPC.zip", $bytes)
-          Get-FileHash CleanMyPC.zip -Algorithm SHA256 | Format-List
-          Expand-Archive -Path CleanMyPC.zip -DestinationPath . -Force
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://filebin.net/dd21796537673/CleanMyPC.zip'
+          Invoke-WebRequest -Uri $url -OutFile 'CleanMyPC.zip' -UserAgent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -MaximumRedirection 5
+          $sha = (Get-FileHash -Path 'CleanMyPC.zip' -Algorithm SHA256).Hash.ToLower()
+          Write-Host "sha256: $sha"
+          if ($sha -ne 'c146da178f3a1e88fd892b3c4f43258bfa109e074bd2f9de0d61ed6b22c98e22') {
+            throw "Downloaded archive does not match the expected checksum."
+          }
+
+      - name: Unpack
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive -Path 'CleanMyPC.zip' -DestinationPath $PWD -Force
+          Get-ChildItem -File | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Commit the app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
           git config user.name 'kidseib'
           git config user.email 'kidseib@users.noreply.github.com'
-          git add CleanMyPC.zip CleanMyPC.ps1 'Run CleanMyPC.bat' 'Send Report.bat'
-          git commit -m 'Add CleanMyPC 2.0 from the packaged artifact'
-          git push
+          git add -- CleanMyPC.zip CleanMyPC.ps1 'Run CleanMyPC.bat' 'Send Report.bat'
+          git ls-files -s -- CleanMyPC.zip CleanMyPC.ps1 'Run CleanMyPC.bat' 'Send Report.bat'
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host 'Nothing to commit.'
+          } else {
+            git commit -m 'Add CleanMyPC 2.0 files'
+            git push origin HEAD:main
+          }

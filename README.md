@@ -11,7 +11,7 @@
 
 > **Version 2.0 — CleanMyPC** is the newest version. It is a single-file rewrite that adds an automatic autopilot, a grown-cache mover, whole-drive diagnosis and Windows-level reclaims. Download **`CleanMyPC.zip`**.
 >
-> The original multi-file app (**1.1.0**) is unchanged and still in this repository: [Disk Detective 1.x](#disk-detective-1x).
+> The original multi-file app (**1.x**) is unchanged and still in this repository: [Disk Detective 1.x](#disk-detective-1x).
 
 ## Quick start
 
@@ -25,9 +25,9 @@ There is no installer, no server and no internet connection. Most of it works wi
 
 Windows may show a SmartScreen prompt because the app is not code-signed. Confirm the files came from this repository, then allow it only if you trust it. If PowerShell says scripts are disabled, start it with `Run CleanMyPC.bat` (not by right-clicking the `.ps1`), which sets the policy for that one launch only.
 
-### Disk Detective 1.1.0
+### Disk Detective 1.x
 
-Download it from the [v1.1.0 release](https://github.com/kidseib/disk-detective/releases/tag/v1.1.0), extract everything, and run `DiskDetectiveLauncher.exe` (or `Disk Detective.bat` if the launcher will not start).
+Download `Disk Detective.zip` from this repository (the [v1.0.0 release](https://github.com/kidseib/disk-detective/releases/tag/v1.0.0) has the same app), extract everything, and run `Disk Detective.bat` — or `DiskDetectiveLauncher.exe` if the launcher is in the folder you downloaded.
 
 ## What CleanMyPC does
 
@@ -90,7 +90,7 @@ The tab shows the last runs and the fill rate it has measured: *"losing about 2.
 
 ## Status
 
-2.0 is new. The delete engine, the space-snapshot maths, the file verdicts, the settings and run history, and the autopilot's decision logic are unit-tested; the window, the scheduled task and real junction moves have **not** been run on Windows yet. If you want the version that has been through releases, use 1.1.0. If you try 2.0, run it on one small cache first and keep a backup of anything irreplaceable.
+2.0 is new. The delete engine, the space-snapshot maths, the file verdicts, the settings and run history, and the autopilot's decision logic are unit-tested; the window, the scheduled task and real junction moves have **not** been run on Windows yet. If you want the version that has been through releases, use 1.x. If you try 2.0, run it on one small cache first and keep a backup of anything irreplaceable.
 
 ## Safety
 

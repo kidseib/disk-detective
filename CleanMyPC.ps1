@@ -1331,7 +1331,7 @@ function Find-FreebuffInstallFolder {
     $seen = @{}
     foreach ($candidate in $candidates) {
         if (-not $candidate) { continue }
-        $full = [System.IO.Path]::GetFullPath($candidate).TrimEnd('\\')
+        $full = [System.IO.Path]::GetFullPath($candidate).TrimEnd([char[]]@('\', '/'))
         if ($seen.ContainsKey($full)) { continue }
         $seen[$full] = $true
         $exe = Join-Path $full 'Freebuff.exe'
@@ -2178,7 +2178,8 @@ try {
                 return
             }
         }
-        $refusal = Test-MovePick -Path $found.Path -Drive $script:drive
+        $sourceDrive = ([string]$script:drive).TrimEnd(':')
+        $refusal = Test-MovePick -Path $found.Path -Drive $sourceDrive
         if ($refusal) {
             [void][System.Windows.Forms.MessageBox]::Show($refusal, 'That folder cannot move')
             return

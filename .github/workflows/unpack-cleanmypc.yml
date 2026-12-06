@@ -1,0 +1,32 @@
+name: unpack-cleanmypc
+
+on:
+  push:
+    paths:
+      - parts/ready
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble the packaged app
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem parts -Filter 'part-*.b64' | Sort-Object Name
+          Write-Host "assembling $($parts.Count) parts"
+          $text = ($parts | ForEach-Object { (Get-Content $_.FullName -Raw) }) -join ''
+          $text = $text -replace '\s', ''
+          $bytes = [Convert]::FromBase64String($text)
+          [IO.File]::WriteAllBytes("$PWD/CleanMyPC.zip", $bytes)
+          Get-FileHash CleanMyPC.zip -Algorithm SHA256 | Format-List
+          Expand-Archive -Path CleanMyPC.zip -DestinationPath . -Force
+          git config user.name 'kidseib'
+          git config user.email 'kidseib@users.noreply.github.com'
+          git add CleanMyPC.zip CleanMyPC.ps1 'Run CleanMyPC.bat' 'Send Report.bat'
+          git commit -m 'Add CleanMyPC 2.0 from the packaged artifact'
+          git push

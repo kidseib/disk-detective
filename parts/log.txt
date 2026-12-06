@@ -1,0 +1,10 @@
+parts/part-1.b64 chars=9651
+parts/part-2.b64 chars=9651
+parts/part-3.b64 chars=9651
+parts/part-4.b64 chars=9651
+total chars=38604
+zip bytes=28953
+zip sha256=c146da178f3a1e88fd892b3c4f43258bfa109e074bd2f9de0d61ed6b22c98e22
+CleanMyPC.ps1 blob=995495cce3a35918806c363bcc34143f369f2035 expected=995495cce3a35918806c363bcc34143f369f2035
+Send Report.bat blob=2c61d4eb46b34ea4625a46a6741d0e392fc63036 expected=a1ce1b28db4f347d998652aa4e1f697a356f1efe
+RESULT=FAIL blob mismatch for Send Report.bat

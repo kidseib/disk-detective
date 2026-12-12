@@ -1310,6 +1310,38 @@ function Stop-Hibernation {
 # The picker is for the rest of the drive: a game folder, a media folder, an app
 # that keeps its data in your profile. Same verified copy-then-link as a cache,
 # but it refuses anything Windows or a service needs to stay where it is.
+# Find the per-user Freebuff Desktop install without searching the whole disk.
+# Older Windows builds have used the malformed Programs@... directory name;
+# newer builds may use the normal Programs\\<app> layout.
+function Find-FreebuffInstallFolder {
+    $local = [string]$env:LOCALAPPDATA
+    if (-not $local) { return $null }
+    $programs = Join-Path $local 'Programs'
+    $candidates = New-Object System.Collections.Generic.List[string]
+    [void]$candidates.Add((Join-Path $local 'Programs@codebufffreebuff-desktop'))
+    [void]$candidates.Add((Join-Path $programs '@codebufffreebuff-desktop'))
+    [void]$candidates.Add((Join-Path $programs 'Freebuff'))
+    [void]$candidates.Add((Join-Path $programs 'Freebuff Desktop'))
+    if (Test-Path -LiteralPath $programs -PathType Container) {
+        foreach ($dir in @(Get-ChildItem -LiteralPath $programs -Directory -Force -ErrorAction SilentlyContinue)) {
+            if ($dir.Name -match '(?i)freebuff|codebuff') { [void]$candidates.Add($dir.FullName) }
+        }
+    }
+
+    $seen = @{}
+    foreach ($candidate in $candidates) {
+        if (-not $candidate) { continue }
+        $full = [System.IO.Path]::GetFullPath($candidate).TrimEnd([char[]]@('\', '/'))
+        if ($seen.ContainsKey($full)) { continue }
+        $seen[$full] = $true
+        $exe = Join-Path $full 'Freebuff.exe'
+        if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { continue }
+        $state = Get-LinkState -Path $full
+        return [pscustomobject]@{ Path = $full; IsLink = [bool]$state.IsLink; Target = [string]$state.Target }
+    }
+    return $null
+}
+
 function Test-MovePick {
     param([string]$Path, [string]$Drive)
 
@@ -1707,7 +1739,7 @@ try {
             [System.Windows.Forms.Cursors]::Default
         }
         if ($Message) { $script:lblStatus.Text = $Message }
-        foreach ($b in @($script:btnRescan, $script:btnSelectSafe, $script:btnSelectNone, $script:btnScanBig, $script:btnRemoveSafe, $script:btnDiagnose, $script:btnScanMove, $script:btnMoveNow, $script:btnPutBack, $script:btnWeekly, $script:btnAuto, $script:btnAutoNow, $script:btnAutoLog, $script:numKeep, $script:numAutoMove, $script:cmbAutoDrive, $script:btnPickFolder, $script:btnWinCheck, $script:btnWinCleanup, $script:btnWinComponents, $script:btnWinHibernate, $btnElevate)) {
+        foreach ($b in @($script:btnRescan, $script:btnSelectSafe, $script:btnSelectNone, $script:btnScanBig, $script:btnRemoveSafe, $script:btnDiagnose, $script:btnScanMove, $script:btnMoveNow, $script:btnPutBack, $script:btnWeekly, $script:btnAuto, $script:btnAutoNow, $script:btnAutoLog, $script:numKeep, $script:numAutoMove, $script:cmbAutoDrive, $script:btnPickFolder, $script:btnFreebuff, $script:btnWinCheck, $script:btnWinCleanup, $script:btnWinComponents, $script:btnWinHibernate, $btnElevate)) {
             if ($b) { $b.Enabled = -not $IsBusy }
         }
         $script:btnClean.Enabled = (-not $IsBusy)
@@ -2125,6 +2157,51 @@ try {
     })
     $flowMove2.Controls.Add($script:btnPickFolder)
 
+    $script:btnFreebuff = New-Object System.Windows.Forms.Button
+    $script:btnFreebuff.Text      = 'Find Freebuff install...'
+    $script:btnFreebuff.Size      = New-Object System.Drawing.Size(205, 34)
+    $script:btnFreebuff.Margin    = New-Object System.Windows.Forms.Padding(0, 0, 8, 0)
+    $script:btnFreebuff.FlatStyle = 'System'
+    $script:btnFreebuff.Add_Click({
+        if ($script:busy) { return }
+        $found = Find-FreebuffInstallFolder
+        if (-not $found) {
+            [void][System.Windows.Forms.MessageBox]::Show(
+                ('Could not find Freebuff.exe in its usual per-user install folders under {0}. You can still use “Move an app or game folder...” and browse to the install folder.' -f (Join-Path $env:LOCALAPPDATA 'Programs')),
+                'Freebuff install not found', [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information)
+            return
+        }
+        foreach ($existing in $script:listMove.Items) {
+            if ([string]::Equals([string]$existing.Tag.Path, [string]$found.Path, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $script:listMove.EnsureVisible($existing.Index)
+                [void][System.Windows.Forms.MessageBox]::Show('Freebuff is already in the move list.', 'Already added')
+                return
+            }
+        }
+        $sourceDrive = ([string]$script:drive).TrimEnd(':')
+        $refusal = Test-MovePick -Path $found.Path -Drive $sourceDrive
+        if ($refusal) {
+            [void][System.Windows.Forms.MessageBox]::Show($refusal, 'That folder cannot move')
+            return
+        }
+        & $script:SetBusy $true 'Measuring the Freebuff installation...'
+        $bytes = [int64]0
+        try { if (-not $found.IsLink) { $bytes = [int64](Get-PathBytes -Path $found.Path) } } catch { }
+        & $script:SetBusy $false ''
+
+        $row = [pscustomobject]@{ Label = 'Freebuff Desktop installation'; Path = $found.Path; Bytes = $bytes; IsLink = $found.IsLink; Target = $found.Target; Kind = 'freebuff-install' }
+        $item = New-Object System.Windows.Forms.ListViewItem($row.Label)
+        [void]$item.SubItems.Add($(if ($found.IsLink) { '-' } else { Format-Size $bytes }))
+        [void]$item.SubItems.Add($(if ($found.IsLink) { 'Already linked to ' + $found.Target } else { 'Close Freebuff before moving' }))
+        $item.Checked = $true
+        $item.Tag = $row
+        [void]$script:listMove.Items.Add($item)
+        $script:listMove.EnsureVisible($script:listMove.Items.Count - 1)
+        $script:lblMoveStatus.Text = $(if ($found.IsLink) { 'Freebuff is already on another drive.' } else { 'Freebuff added. Close Freebuff before moving it.' })
+        $script:btnMoveNow.Enabled = ($script:cmbDrive.Items.Count -gt 0)
+    })
+    $flowMove2.Controls.Add($script:btnFreebuff)
+
     $script:btnMoveNow = New-Object System.Windows.Forms.Button
     $script:btnMoveNow.Text      = 'Move ticked to the other drive'
     $script:btnMoveNow.Size      = New-Object System.Drawing.Size(250, 34)
@@ -2169,6 +2246,10 @@ try {
 
     $script:ScanMovables = {
         if ($script:busy) { return }
+        $specialRows = @()
+        foreach ($queued in $script:listMove.Items) {
+            if ($queued.Tag -and $queued.Tag.Kind -eq 'freebuff-install') { $specialRows += $queued.Tag }
+        }
         & $script:SetBusy $true 'Looking for cache folders...'
         $script:listMove.Items.Clear()
         $rows = @(Get-MovableCaches)
@@ -2184,6 +2265,17 @@ try {
                 $item.Checked = ($r.Bytes -gt 200MB)
             }
             $item.Tag = $r
+            [void]$script:listMove.Items.Add($item)
+        }
+        foreach ($special in $specialRows) {
+            $state = Get-LinkState -Path ([string]$special.Path)
+            $special.IsLink = [bool]($state -and $state.IsLink)
+            $special.Target = if ($special.IsLink) { [string]$state.Target } else { '' }
+            $item = New-Object System.Windows.Forms.ListViewItem([string]$special.Label)
+            [void]$item.SubItems.Add($(if ($special.IsLink) { '-' } else { Format-Size ([int64]$special.Bytes) }))
+            [void]$item.SubItems.Add($(if ($special.IsLink) { 'Already linked to ' + $special.Target } else { 'Close Freebuff before moving' }))
+            $item.Checked = $true
+            $item.Tag = $special
             [void]$script:listMove.Items.Add($item)
         }
         & $script:SetBusy $false ('Found {0} cache folders. Tick what to move.' -f $rows.Count)
@@ -2217,9 +2309,13 @@ try {
             [void]$lines.Add(('   - {0}   ({1})' -f $item.Tag.Path, (Format-Size $item.Tag.Bytes)))
         }
 
+        $appWarning = ''
+        if (@($picked | Where-Object { $_.Tag.Kind -eq 'freebuff-install' }).Count -gt 0) {
+            $appWarning = "`n`nFreebuff note: quit Freebuff first. Its old install path will become a junction to the new drive. Keep that drive connected; the app's updater or uninstaller may not support a relocated install."
+        }
         $msg = "This copies these folders to $drive, checks the copy, then replaces each old folder with a link:`n`n" + ($lines -join "`n") +
                "`n`nTotal: " + (Format-Size $total) +
-               "`n`nClose browsers and games first so no file is locked. Continue?"
+               "`n`nClose programs that use these folders first so no file is locked. Continue?" + $appWarning
         $answer = [System.Windows.Forms.MessageBox]::Show(
             $msg, 'Move to another drive',
             [System.Windows.Forms.MessageBoxButtons]::YesNo,
@@ -2245,8 +2341,14 @@ try {
             } catch {
                 $res = [pscustomobject]@{ Ok = $false; Message = $_.Exception.Message }
             }
-            if ($res.Ok) { [void]$results.Add("OK    $source  ->  $target") }
-            else { [void]$results.Add("FAIL  $source`n      $($res.Message)") }
+            if ($res.Ok) {
+                if ($item.Tag.Kind -eq 'freebuff-install') {
+                    $item.Tag.IsLink = $true
+                    $item.Tag.Target = $target
+                    $item.SubItems[2].Text = 'Already linked to ' + $target
+                }
+                [void]$results.Add("OK    $source  ->  $target")
+            } else { [void]$results.Add("FAIL  $source`n      $($res.Message)") }
         }
 
         & $script:UpdateHeader

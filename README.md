@@ -55,7 +55,7 @@ Nothing is deleted without a confirmation, and `WinSxS` is never touched by hand
 
 ### Move to another drive
 
-Finds cache folders that can live elsewhere and moves the ones you tick: browser caches, shader caches, Unity, npm, pip, NuGet, Gradle, Maven, chat apps, Spotify, VRChat. **Move an app or game folder…** does the same for any folder you pick, such as a game directory or a media folder.
+Finds cache folders that can live elsewhere and moves the ones you tick: browser caches, shader caches, Unity, npm, pip, NuGet, Gradle, Maven, chat apps, Spotify, VRChat. **Move an app or game folder…** does the same for any folder you pick, such as a game directory or a media folder. **Find Freebuff install…** locates the usual per-user Freebuff Desktop install folder and adds it to the same verified move flow. Freebuff must be closed; its original path becomes a junction, and its updater or uninstaller may not support relocated installs.
 
 A move copies the folder, checks the file count and total bytes, renames the original, creates the junction, checks that the junction resolves, and only then deletes the old copy. Any failure rolls back so the original stays where it was. **Put ticked back on C:** reverses a move.
 

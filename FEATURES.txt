@@ -67,6 +67,7 @@ Purpose: find caches and leftovers and explain the risk.
 - Green "Clean up safe items": confirmation lists exactly what will move.
 - "What is this?": what the item is, why it is there, what deleting does.
 - "Move this folder...": relocate a cache instead of deleting it.
+- "Find Freebuff install...": finds Freebuff Desktop's usual per-user install folder and queues it for the verified move flow. Quit Freebuff first; its original path becomes a junction. Its updater or uninstaller may not support a relocated install.
 - "Leave this alone": hide an item from future scans; "Ignored folders"
   in the status bar brings it back.
 - "Duplicate files...": finds files with identical content. One copy per

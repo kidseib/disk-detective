@@ -79,7 +79,8 @@ CLEAN UP  (caches and leftovers)
 5.  Want to know what something is? Select it and press
     "What is this?".
 6.  "Move this folder..." relocates a cache instead of removing it.
-7.  "Leave this alone" hides an item from future scans.
+7.  In "Move to another drive", press "Find Freebuff install..." to add Freebuff Desktop's usual per-user install folder to the move list. Choose the other drive, tick it, then press "Move ticked to the other drive". Quit Freebuff first. The old path stays as a junction; keep the destination drive connected. Its updater or uninstaller may not support a relocated install.
+8.  "Leave this alone" hides an item from future scans.
     "Ignored folders" at the bottom brings it back.
 8.  "Duplicate files..." finds identical copies (newest is kept,
     the rest can go to the Trash).
